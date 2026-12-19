@@ -191,7 +191,7 @@ These five runs are saved in `results/waitbench-spin.log`. A second set, in `res
 
 - [x] System call, tests, measurements
 - [x] Guide and README
-- [x] Presentation slides and speaking script (in `submission/`)
+- [x] Presentation slides and speaking script (in `submission/`). Present from the compact version: 9 slides, 7 of them core. The 14-slide version has more detail for questions.
 - [x] Worked answers for the viva (private file `submission/CONTRIBUTION_PLAN.md`)
 - [x] Contribution table in the report
 - [x] Private GitHub repository
