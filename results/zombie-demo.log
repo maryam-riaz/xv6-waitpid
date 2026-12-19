@@ -1,0 +1,30 @@
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ waitpidtest zombie
+child 4 has exited, child 5 is sleeping
+DEMO 1: not reaped yet, press Ctrl-P (4 is a zombie)
+
+1 sleep  init
+2 sleep  sh
+3 sleep  waitpidtest
+4 zombie waitpidtest
+5 sleep  waitpidtest
+waitpid(4) returned 4, status 1
+DEMO 2: reaped, press Ctrl-P (4 is gone)
+
+1 sleep  init
+2 sleep  sh
+3 sleep  waitpidtest
+5 sleep  waitpidtest
+DEMO 3: blocked in waitpid(5), press Ctrl-P (3 is asleep)
+
+1 sleep  init
+2 sleep  sh
+3 sleep  waitpidtest
+5 sleep  waitpidtest
+waitpid(5) returned 5, status 2
+DEMO END

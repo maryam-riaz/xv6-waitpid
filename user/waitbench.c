@@ -97,7 +97,8 @@ work(int n)
       x += j;
 }
 
-// How many units of work fit in WORKTICKS ticks on an idle CPU.
+// How many units of work fit in WORKTICKS ticks on an idle CPU.  Work in
+// large batches, so that the cost of calling uptime() is negligible.
 static int
 calibrate(void)
 {
@@ -107,8 +108,8 @@ calibrate(void)
     ;
   t = uptime();
   while (uptime() - t < WORKTICKS) {
-    work(1);
-    n++;
+    work(500);
+    n += 500;
   }
   return n;
 }

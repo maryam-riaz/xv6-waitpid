@@ -1,0 +1,16 @@
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ waitpidtest
+normal 1: child still running, so the parent blocks
+  PASS: returns the child's pid (expected 4, actual 4)
+  PASS: exit status (expected 7, actual 7)
+  PASS: ticks spent waiting (expected at least 9, actual 10)
+normal 2: child is already a zombie
+  PASS: returns the child's pid (expected 5, actual 5)
+  PASS: exit status (expected 42, actual 42)
+normal 3: finish order B C A, reap order A B C
+  FAIL: returns the requested pid (expected 6, actual 7)

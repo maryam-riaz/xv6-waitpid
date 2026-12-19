@@ -1,0 +1,2 @@
+# Keep Linux line endings, also when cloned on Windows.
+* text=auto eol=lf

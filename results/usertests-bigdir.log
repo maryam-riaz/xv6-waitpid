@@ -1,0 +1,10 @@
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ usertests bigdir
+usertests starting
+test bigdir: OK
+ALL TESTS PASSED
