@@ -122,7 +122,7 @@ Two more checks:
 
 The last one matters for the viva. The hang looks like a missed wakeup, and the correct code did not hang in 12 runs under the same load. We did not trace the cause, so do not call it proven. The lesson: tests can miss a rare timing error, so we also need the argument in section 4.
 
-**Zombie demo:** run `waitpidtest zombie` and press Ctrl-P when told. First the child is listed as `zombie`. After `waitpid` it is gone.
+**Zombie demo** (full steps in `docs/DEMO.md`): run `waitpidtest zombie` and press Ctrl-P when told. First the child is listed as `zombie`. After `waitpid` it is gone.
 
 ## 8. Measurements
 
