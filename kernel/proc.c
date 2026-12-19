@@ -418,6 +418,70 @@ kwait(uint64 addr)
   }
 }
 
+// Wait for one specific child to exit, and return its pid.
+// Copies the child's exit status to user address addr, unless addr is 0.
+// Returns -1 if pid is not a child of the caller (which includes a child
+// that has already been reaped), if the caller has been killed, or if
+// the status can't be copied out.  In that last case the child stays a
+// zombie, so it can still be waited for.
+int
+kwaitpid(int pid, uint64 addr)
+{
+  struct proc *pp;
+  struct proc *p = myproc();
+
+  // An unused proc slot has pid 0.
+  if (pid <= 0)
+    return -1;
+
+  // wait_lock protects pp->parent, and is held from the zombie check
+  // until sleep_prepare() so that the child's wakeup can't be missed.
+  acquire(&wait_lock);
+
+  for (;;) {
+    int found = 0;
+
+    for (pp = proc; pp < &proc[NPROC]; pp++) {
+      if (pp->parent != p)
+        continue;
+
+      // make sure the child isn't still in exit() or swtch().
+      acquire(&pp->lock);
+      if (pp->pid == pid) {
+        found = 1;
+        if (pp->state == ZOMBIE) {
+          if (addr != 0 &&
+              copyout(p->pagetable, p->sz, addr, (char *)&pp->xstate,
+                      sizeof(pp->xstate)) < 0) {
+            release(&pp->lock);
+            release(&wait_lock);
+            return -1;
+          }
+          pp->parent = 0;
+          freeproc(pp);
+          release(&pp->lock);
+          release(&wait_lock);
+          return pid;
+        }
+      }
+      release(&pp->lock);
+      if (found)
+        break; // pids are unique, and the child is still running.
+    }
+
+    if (!found || killed(p)) {
+      release(&wait_lock);
+      return -1;
+    }
+
+    // Any exiting child wakes us, so loop and check for ours again.
+    sleep_prepare(p);
+    release(&wait_lock);
+    sleep();
+    acquire(&wait_lock);
+  }
+}
+
 // Per-CPU process scheduler.
 // Each CPU calls scheduler() after setting itself up.
 // Scheduler never returns.  It loops, doing:

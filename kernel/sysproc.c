@@ -36,6 +36,18 @@ sys_wait(void)
   return kwait(p);
 }
 
+// int waitpid(int pid, int *status)
+uint64
+sys_waitpid(void)
+{
+  int pid;
+  uint64 addr;
+
+  argint(0, &pid);
+  argaddr(1, &addr);
+  return kwaitpid(pid, addr);
+}
+
 uint64
 sys_sbrk(void)
 {
