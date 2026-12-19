@@ -10,3 +10,18 @@ _*
 /user/usys.S
 .gdbinit
 TAGS
+
+# Python, editors and Office temporary files
+__pycache__/
+.vscode/
+.DS_Store
+~$*
+
+# Output of test-xv6.py
+test-xv6.out
+
+# Built from this repository, see README.md
+/submission/*.zip
+
+# Private working notes
+/submission/CONTRIBUTION_PLAN.md

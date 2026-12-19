@@ -1,2 +1,5 @@
 # Keep Linux line endings, also when cloned on Windows.
 * text=auto eol=lf
+
+# The source ZIP contains the code only. The report is submitted separately.
+/submission export-ignore

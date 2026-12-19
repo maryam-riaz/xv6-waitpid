@@ -71,11 +71,14 @@ Two details matter:
 
 We did not change `kwait()`, `kexit()` or `reparent()`.
 
+We also removed xv6's `.github` folder, which only ran the xv6 developers' own checks on GitHub.
+
 ## 6. Decisions and reasons
 
 | Decision | Reason |
 |---|---|
 | Base commit `fa2ddcb` of xv6-riscv | Approved by the instructor |
+| History starts with one commit of the original source | Our changes are easy to see: compare any commit with the first one. The original history is on the xv6 GitHub page. |
 | Two arguments only: `pid` and `status` | It is exactly what the module asks for. POSIX also has a third argument (`options`, such as `WNOHANG`) and allows `pid = -1`. We left both out. |
 | A separate `kwaitpid()`, not a change to `kwait()` | `wait()` must keep working as before. The cost is some repeated code. |
 | Sleep instead of busy waiting | The waiting parent uses no CPU. Our measurement shows the difference (section 8). |
@@ -167,7 +170,7 @@ The spinning parent takes every second time slice, so the child needs twice as l
 
 - [x] System call, tests, measurements
 - [x] Guide and README
-- [x] Presentation slides and speaking script (in `submission/`, outside this repository)
+- [x] Presentation slides and speaking script (in `submission/`)
 - [ ] Contribution table in the report: fill in who really did what
-- [ ] Private GitHub repository
+- [x] Private GitHub repository
 - [ ] LMS submission after the demo on 28 December 2026
