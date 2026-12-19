@@ -8,6 +8,8 @@
 #include "kernel/param.h"
 #include "user/user.h"
 
+int main(int, char *[]);
+
 static int failures;
 static int checks;
 
@@ -193,6 +195,44 @@ reuse(void)
   check("wrong results", 0, bad);
 }
 
+// Several wrong children wake the parent during one wait.  Then waitpid()
+// and wait() share the zombies that are left, and none is lost or repeated.
+static void
+mixed(void)
+{
+  enum { N = 5 };
+  int quick[N], seen[N], slow, got, i, j, bad = 0;
+  int st = -99;
+  int t0 = uptime();
+
+  printf("boundary 5: %d other children exit during one wait\n", N);
+  slow = child(20, 50);
+  for (i = 0; i < N; i++) {
+    quick[i] = child(2 + 2 * i, i);
+    seen[i] = 0;
+  }
+  check("returns the slow child", slow, waitpid(slow, &st));
+  check("slow child's status", 50, st);
+  checkmin("ticks spent waiting", 19, uptime() - t0);
+
+  st = -99;
+  check("waitpid() takes the middle zombie", quick[2], waitpid(quick[2], &st));
+  check("its status", 2, st);
+  seen[2] = 1;
+  for (i = 0; i < N - 1; i++) {
+    st = -99;
+    got = wait(&st);
+    for (j = 0; j < N && quick[j] != got; j++)
+      ;
+    if (j == N || seen[j] || st != j)
+      bad++;
+    else
+      seen[j] = 1;
+  }
+  check("wrong results from wait() for the rest", 0, bad);
+  check("wait() with no children left", -1, wait(0));
+}
+
 static void
 invalid(void)
 {
@@ -256,6 +296,27 @@ invalid(void)
   st = -99;
   check("retry returns the pid", pid, waitpid(pid, &st));
   check("retry gets the status", 9, st);
+}
+
+// A status pointer that can be read but not written, and the order in
+// which a bad pid and a bad pointer are noticed.
+static void
+readonly(void)
+{
+  int *text = (int *)((uint64)main & ~3ULL); // program code is read-only
+  int before = *text;
+  int st = -99, pid, t0;
+
+  printf("invalid 4: read-only status pointer\n");
+  t0 = uptime();
+  pid = child(10, 6);
+  check("bad pid and bad pointer", -1, waitpid(0x7fffffff, text));
+  check("bad pid is rejected without waiting", 1, uptime() - t0 < 9);
+  check("read-only pointer", -1, waitpid(pid, text));
+  checkmin("noticed only after the child exits, ticks", 9, uptime() - t0);
+  check("program code unchanged", 1, *text == before);
+  check("retry returns the pid", pid, waitpid(pid, &st));
+  check("retry gets the status", 6, st);
 }
 
 // Kill a process that is blocked in waitpid.
@@ -327,7 +388,9 @@ main(int argc, char *argv[])
   selective();
   reverse();
   reuse();
+  mixed();
   invalid();
+  readonly();
   killedwaiter();
 
   if (failures) {

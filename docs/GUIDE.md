@@ -45,7 +45,7 @@ On success it returns the child's PID and stores the exit status in `status`. Pa
 3. Search the table for a process whose parent is the caller **and** whose PID matches.
 4. **Not found:** return -1.
 5. **Found, and it is a zombie:** copy out the status, free the slot with `freeproc()`, return the PID.
-6. **Found, but still running:** sleep. After waking, go back to step 3.
+6. **Found, but still running:** return -1 if the caller was killed. Otherwise sleep, and go back to step 3 after waking.
 
 Two details matter:
 
@@ -89,7 +89,7 @@ We also removed xv6's `.github` folder, which only ran the xv6 developers' own c
 
 ## 7. Tests
 
-Run `waitpidtest` in xv6. It passes on 1 CPU and on 3 CPUs (42 checks each).
+Run `waitpidtest` in xv6. It passes on 1 CPU and on 3 CPUs (56 checks each).
 
 | Test | What it shows |
 |---|---|
@@ -100,15 +100,27 @@ Run `waitpidtest` in xv6. It passes on 1 CPU and on 3 CPUs (42 checks each).
 | boundary 2 | Another child exiting first does not end the wait, and `wait()` still finds it |
 | boundary 3 | 20 children reaped in reverse order |
 | boundary 4 | 256 children one after another with 64 slots, so slots really are freed |
+| boundary 5 | Five wrong children wake the parent during one wait, then `waitpid()` and `wait()` share the zombies that are left |
 | invalid 1 | 0, negative, missing, own, parent, `init` and grandchild PIDs all give -1 |
 | invalid 2 | A second `waitpid` on the same child gives -1 |
 | invalid 3 | A bad pointer gives -1, then a retry works |
+| invalid 4 | A pointer to read-only memory gives -1 once the child exits, then a retry works. A bad PID is noticed first, without waiting |
 | failure 1 | A parent killed while waiting really dies |
 
 Two more checks:
 
-- **Old behaviour still works:** every test in xv6's own `usertests` passes. We ran the quick set, then the six slow tests one by one.
-- **Our tests can fail:** we broke `waitpid` on purpose, so that it ignored the PID. Test "normal 3" caught it: we asked for PID 6 and got 7. See `results/mutant.log`.
+- **Old behaviour still works:** every test in xv6's own `usertests` passes. We ran the quick set, and each of the six slow tests in its own run.
+- **Our tests can fail:** we broke copies of `kwaitpid()` on purpose, in five ways:
+
+| What we broke | What happened | Log |
+|---|---|---|
+| Ignore the PID | normal 3 failed: asked for PID 6, got 7 | `results/mutant.log` |
+| Do not check the parent | invalid 1 hung: child and parent waited for each other | `results/mutant-no-parent-check.log` |
+| Free the zombie even if copying the status fails | invalid 3 failed: the retry gave -1 | `results/mutant-reap-on-bad-pointer.log` |
+| Ignore `kill()` | failure 1 failed: the parent waited for its child | `results/mutant-ignore-kill.log` |
+| Call `sleep_prepare()` after releasing `wait_lock` | boundary 4 hung once in 19 runs, the other 18 passed | `results/mutant-late-register.log` |
+
+The last one matters for the viva. The hang looks like a missed wakeup, and the correct code did not hang in 12 runs under the same load. We did not trace the cause, so do not call it proven. The lesson: tests can miss a rare timing error, so we also need the argument in section 4.
 
 **Zombie demo:** run `waitpidtest zombie` and press Ctrl-P when told. First the child is listed as `zombie`. After `waitpid` it is gone.
 
@@ -116,7 +128,7 @@ Two more checks:
 
 Both were run with one CPU.
 
-**Order (3 runs, all the same).** A exits at tick 30, B at 10, C at 20.
+**Order (12 repetitions, all the same).** We started the program four times, and it repeats the experiment three times each time. A exits at tick 30, B at 10, C at 20.
 
 | Call | Reap order | Ticks spent as a zombie |
 |---|---|---|
@@ -134,12 +146,15 @@ So choosing the order has a price: B and C hold their slots while the parent wai
 
 The spinning parent takes every second time slice, so the child needs twice as long.
 
+These five runs are saved in `results/waitbench-spin.log`. A second set, in `results/waitbench-spin-2.log`, gave averages of 19.4 and 41.0, so the ratio was again about 2. Your own numbers may differ by a few ticks.
+
 ## 9. Limits
 
 - No non-blocking check (`WNOHANG`) and no "any child" option (`pid = -1`). Use `wait()` for any child.
 - Every exiting child wakes the parent, even the wrong one. Each time the parent scans up to 64 slots. That is fine for xv6, but slow for a huge table.
 - A parent that never reaps fills the table with zombies, until it exits and `init` cleans up.
 - xv6 itself has a tiny gap: if `kill()` arrives after the `killed()` check but before the process is asleep, the process sleeps until the next wakeup. `kwait()` has the same gap. Fixing it means changing xv6's sleep code, which is outside our module.
+- A bad `status` pointer is noticed only when the child has exited, so the parent may wait first and then get -1.
 - Times are only accurate to about one tick.
 
 ## 10. Viva questions
@@ -166,11 +181,20 @@ The spinning parent takes every second time slice, so the child needs twice as l
 
 **Textbook pages** (Silberschatz, Galvin and Gagne, 10th edition): process termination, zombies and orphans, pp. 121-122; sleep and wakeup instead of busy waiting, pp. 274-275.
 
-## 11. Status
+## 11. Report files
+
+- Edit `submission/report.html`, never the PDF. A change made only in the PDF is lost at the next rebuild.
+- To rebuild, open `report.html` in Chrome and print to PDF: A4, headers and footers off.
+- The working PDF is `submission/report_Group-C6_Module16.pdf`. The copy we submit is `submission/CS333_Gp-C6_M16.pdf`. Copy it again after each rebuild.
+
+## 12. Status
 
 - [x] System call, tests, measurements
 - [x] Guide and README
 - [x] Presentation slides and speaking script (in `submission/`)
-- [ ] Contribution table in the report: fill in who really did what
+- [x] Worked answers for the viva (private file `submission/CONTRIBUTION_PLAN.md`)
+- [x] Contribution table in the report
 - [x] Private GitHub repository
+- [x] Two new tests (boundary 5, invalid 4), and the number of checks updated everywhere
+- [x] PDF and ZIP built
 - [ ] LMS submission after the demo on 28 December 2026

@@ -1,3 +1,7 @@
+riscv64-linux-gnu-ld: warning: kernel/kernel has a LOAD segment with RWX permissions
+nmeta 47 (boot, super, log blocks 31, inode blocks 13, bitmap blocks 1) blocks 1953 total 2000
+balloc: first 1062 blocks have been allocated
+balloc: write bitmap block at sector 46
 
 xv6 kernel is booting
 
@@ -7,6 +11,7 @@ init: starting sh
 $ usertests diskfull
 usertests starting
 test diskfull: balloc: out of blocks
+balloc: out of blocks
 balloc: out of blocks
 OK
 ALL TESTS PASSED

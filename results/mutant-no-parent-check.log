@@ -1,0 +1,47 @@
+riscv64-linux-gnu-ld: warning: kernel/kernel has a LOAD segment with RWX permissions
+nmeta 47 (boot, super, log blocks 31, inode blocks 13, bitmap blocks 1) blocks 1953 total 2000
+balloc: first 1062 blocks have been allocated
+balloc: write bitmap block at sector 46
+
+xv6 kernel is booting
+
+init: starting sh
+$ waitpidtest
+normal 1: child still running, so the parent blocks
+  PASS: returns the child's pid (expected 4, actual 4)
+  PASS: exit status (expected 7, actual 7)
+  PASS: ticks spent waiting (expected at least 9, actual 10)
+normal 2: child is already a zombie
+  PASS: returns the child's pid (expected 5, actual 5)
+  PASS: exit status (expected 42, actual 42)
+normal 3: finish order B C A, reap order A B C
+  PASS: returns the requested pid (expected 6, actual 6)
+  PASS: exit status (expected 10, actual 10)
+  PASS: returns the requested pid (expected 7, actual 7)
+  PASS: exit status (expected 11, actual 11)
+  PASS: returns the requested pid (expected 8, actual 8)
+  PASS: exit status (expected 12, actual 12)
+  finish order was BCA
+  PASS: finish order is BCA (expected 0, actual 0)
+boundary 1: null status pointer
+  PASS: returns the child's pid (expected 9, actual 9)
+boundary 2: a different child exits first
+  PASS: returns the slow child (expected 10, actual 10)
+  PASS: slow child's status (expected 1, actual 1)
+  PASS: ticks spent waiting (expected at least 14, actual 15)
+  PASS: wait() still finds the fast child (expected 11, actual 11)
+  PASS: fast child's status (expected 2, actual 2)
+  PASS: wait() with no children left (expected -1, actual -1)
+boundary 3: reap 20 children in reverse order
+  PASS: wrong results (expected 0, actual 0)
+boundary 4: 256 children in turn, with 64 process slots
+  PASS: wrong results (expected 0, actual 0)
+boundary 5: 5 other children exit during one wait
+  PASS: returns the slow child (expected 288, actual 288)
+  PASS: slow child's status (expected 50, actual 50)
+  PASS: ticks spent waiting (expected at least 19, actual 20)
+  PASS: waitpid() takes the middle zombie (expected 291, actual 291)
+  PASS: its status (expected 2, actual 2)
+  PASS: wrong results from wait() for the rest (expected 0, actual 0)
+  PASS: wait() with no children left (expected -1, actual -1)
+invalid 1: pids that are not children

@@ -2,8 +2,8 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>CS-333 Project Report: waitpid system call (Gp-C6)</title>
 <style>
-@page { size: A4; margin: 18mm 18mm 18mm 18mm; }
-body { font: 10.5pt/1.42 Cambria, Georgia, serif; color: #191919; margin: 0; }
+@page { size: A4; margin: 15mm 18mm 15mm 18mm; }
+body { font: 10.5pt/1.38 Cambria, Georgia, serif; color: #191919; margin: 0; }
 h1 { font-size: 18pt; margin: 2pt 0 6pt; line-height: 1.2; }
 h2 { font-size: 13pt; margin: 14pt 0 4pt; break-after: avoid; }
 h3 { font-size: 10.5pt; margin: 9pt 0 2pt; break-after: avoid; }
@@ -11,13 +11,12 @@ p { margin: 0 0 6pt; } ul, ol { margin: 0 0 6pt; padding-left: 17pt; } li { marg
 code { font: 9pt Consolas, monospace; }
 pre { font: 8.3pt/1.3 Consolas, monospace; background: #f5f5f5; padding: 6pt 8pt; margin: 4pt 0 8pt; break-inside: avoid; }
 table { border-collapse: collapse; width: 100%; margin: 4pt 0 9pt; font-size: 9.3pt; line-height: 1.3; }
-tr, figure { break-inside: avoid; }
+table, tr, figure { break-inside: avoid; }
 th, td { text-align: left; vertical-align: top; padding: 3pt 6pt; border-bottom: .5pt solid #ccc; }
 th { border-bottom: 1pt solid #191919; }
 caption, figcaption { text-align: left; font-size: 9.3pt; color: #444; padding-bottom: 3pt; }
 figure { margin: 6pt 0 8pt; } img { width: 100%; }
 .meta { color: #444; font-size: 10pt; margin-bottom: 8pt; }
-.todo { background: #fff3c4; }
 </style></head><body>
 
 <div class="meta">NUST SEECS &middot; CS-333 Operating Systems, Fall 2026 &middot; Instructor: Engr Taufique-ur-Rehman</div>
@@ -25,23 +24,29 @@ figure { margin: 6pt 0 8pt; } img { width: 100%; }
 <div class="meta">Section CS14C &middot; Group Gp-C6 &middot; Module 16 &middot; Maryam Riaz (521875), Zaina Zia (501113)</div>
 
 <h2>1. Problem</h2>
-<p>In xv6, a parent collects a finished child with <code>wait()</code>, which returns whichever child finishes first. A parent with several children cannot wait for a particular one. We added <code>int waitpid(int pid, int *status)</code>, which waits for one chosen child. It blocks while that child is running, returns its PID and exit status once it has exited, and returns -1 if the PID is not a child of the caller or was already reaped.</p>
+<p>A parent in xv6 collects a finished child with <code>wait()</code>, which returns whichever child it finds finished. A parent with several children cannot ask for a particular one. We added <code>int waitpid(int pid, int *status)</code>, which does three things:</p>
+<ul>
+<li>It waits for one chosen child, and blocks while that child is running.</li>
+<li>Once the child has exited, it returns the child's PID and stores its exit status.</li>
+<li>It returns -1 if the PID does not belong to a child of the caller, or if that child was already reaped.</li>
+</ul>
 
 <h2>2. OS concept</h2>
-<p>When a process exits, its exit status must survive until the parent asks for it. The kernel therefore keeps the process-table entry, and the process is a <b>zombie</b> until its parent reaps it [1, pp. 121&ndash;122]. <b>Selective reaping</b> means freeing one chosen zombie and leaving the others untouched. An orphan, whose parent has exited, is passed to <code>init</code>, which reaps it.</p>
-<p>A waiting parent could check repeatedly (busy waiting) or be suspended and then woken by the event. The second avoids wasting CPU time [1, pp. 274&ndash;275] and is what xv6 provides through <code>sleep()</code> and <code>wakeup()</code>. There is no need to estimate a waiting time, because the child's exit itself tells the kernel when to wake the parent.</p>
+<p>A process that exits cannot disappear at once, because its parent may still want its exit status. The kernel keeps its process-table entry, and until the parent collects it the process is a <b>zombie</b> [1, pp. 121&ndash;122]. Collecting the status and freeing the entry is called reaping. <b>Selective reaping</b> means reaping one chosen zombie and leaving the others as they are. If a parent exits first, its children are orphans. xv6 gives them to <code>init</code>, which reaps them.</p>
+<p>While the child runs, the parent must wait. It could check again and again (busy waiting), but that uses CPU time without making progress. The alternative is to suspend the parent until the event it needs has happened [1, pp. 274&ndash;275]. xv6 provides this with <code>sleep()</code> and <code>wakeup()</code>. No waiting time has to be estimated, because the child's exit is itself the event that wakes the parent.</p>
 
 <h2>3. Design</h2>
-<p>The work is done by a new kernel function, <code>kwaitpid()</code>:</p>
+<p>The new kernel function <code>kwaitpid()</code> does the work:</p>
 <ol>
-<li>Reject a PID of zero or less. Unused table slots have PID 0, so 0 must never match.</li>
-<li>Take <code>wait_lock</code>, then search for a process whose parent is the caller and whose PID matches.</li>
+<li>Return -1 for a PID of zero or less. Unused table slots have PID 0, so 0 must never match.</li>
+<li>Take <code>wait_lock</code>, which protects the parent links. Search the table for a process whose parent is the caller and whose PID matches.</li>
 <li>If there is none, return -1. This one check covers strangers, grandchildren, nonexistent PIDs and reaped children.</li>
-<li>If the child is a zombie, copy out its status, free the slot and return the PID. If the copy fails, return -1 and keep the zombie, so the caller can retry.</li>
-<li>Otherwise sleep, and repeat from step 2 after waking.</li>
+<li>If the child is a zombie, copy out its status, free the slot and return the PID. If the copy fails, return -1 and keep the zombie, so the caller can try again.</li>
+<li>If the child is still running, return -1 if the caller has been killed. Otherwise sleep, and search again after waking.</li>
 </ol>
-<p><b>Checking again is necessary.</b> Every exiting child wakes the parent, so waking does not mean the requested child has finished.</p>
-<p><b>A wakeup cannot be missed.</b> The parent calls <code>sleep_prepare()</code> before it releases <code>wait_lock</code>. An exiting child needs that lock before it can call <code>wakeup()</code>, so the parent is always registered first. If the wakeup comes before <code>sleep()</code>, then <code>sleep()</code> returns immediately.</p>
+<p><b>Why search again?</b> Every exiting child wakes the parent, so waking does not mean that the requested child has finished.</p>
+<p><b>Why is no wakeup missed?</b> The parent calls <code>sleep_prepare()</code> before it releases <code>wait_lock</code>. An exiting child needs that lock before it can call <code>wakeup()</code>, so the parent is always registered first. If the wakeup arrives before <code>sleep()</code>, then <code>sleep()</code> returns immediately.</p>
+<p><b>Lock order.</b> Like <code>kwait()</code>, the function takes <code>wait_lock</code> first and the child's own lock second. Keeping one order prevents deadlock, and both locks are released on every return path.</p>
 <p><code>waitpid</code> is a separate function, so <code>wait()</code> is unchanged. The cost is some code similar to <code>kwait()</code>, whose structure it follows [2].</p>
 
 <table><caption>Table 1. Changed files and functions</caption>
@@ -55,25 +60,37 @@ figure { margin: 6pt 0 8pt; } img { width: 100%; }
 </table>
 
 <h2>4. Test results</h2>
-<p>The base is xv6-riscv commit <code>fa2ddcb7ca87a77af579380a6eafd5aff163b44f</code>, built with riscv64-linux-gnu-gcc 13.3.0 and run on QEMU 8.2.2 under Ubuntu 24.04 (WSL2). The program <code>waitpidtest</code> prints expected and actual values. All 42 checks passed on one CPU and on three.</p>
+<p>The base is xv6-riscv commit <code>fa2ddcb7ca87a77af579380a6eafd5aff163b44f</code>, built with riscv64-linux-gnu-gcc 13.3.0 and run on QEMU 8.2.2 under Ubuntu 24.04 (WSL2). The program <code>waitpidtest</code> prints expected and actual values. All 56 checks passed on one CPU and on three.</p>
 
 <table><caption>Table 2. Results of <code>waitpidtest</code></caption>
 <tr><th style="width:13%">Test</th><th>Scenario</th><th>Expected</th><th>Actual (1 CPU)</th></tr>
-<tr><td>Normal 1</td><td>Child runs for 10 ticks</td><td>Parent blocks at least 9 ticks; status 7</td><td>11 ticks; 7</td></tr>
+<tr><td>Normal 1</td><td>Child runs for 10 ticks</td><td>Parent blocks at least 9 ticks; status 7</td><td>10 ticks; 7</td></tr>
 <tr><td>Normal 2</td><td>Child is already a zombie</td><td>Its PID; status 42</td><td>Its PID; 42</td></tr>
 <tr><td>Normal 3</td><td>Finish order B, C, A; requested A, B, C</td><td>PIDs 6, 7, 8; status 10, 11, 12</td><td>6, 7, 8; 10, 11, 12</td></tr>
 <tr><td>Boundary 1</td><td>Null status pointer</td><td>Child's PID</td><td>Child's PID</td></tr>
 <tr><td>Boundary 2</td><td>Another child exits first</td><td>Requested child returned; <code>wait()</code> then finds the other</td><td>As expected</td></tr>
 <tr><td>Boundary 3</td><td>20 children reaped in reverse</td><td>0 wrong results</td><td>0</td></tr>
 <tr><td>Boundary 4</td><td>256 children in turn, 64 slots</td><td>0 wrong results</td><td>0</td></tr>
+<tr><td>Boundary 5</td><td>5 other children exit during one wait; <code>waitpid()</code> and <code>wait()</code> then share them</td><td>Requested child after at least 19 ticks; 0 wrong results after it</td><td>20 ticks; 0</td></tr>
 <tr><td>Invalid 1</td><td>PID 0, -1, -5, nonexistent, own, parent, <code>init</code>, grandchild</td><td>-1 each time</td><td>-1 each time</td></tr>
 <tr><td>Invalid 2</td><td>Child already reaped, by <code>waitpid</code> or by <code>wait</code></td><td>-1; status unchanged</td><td>-1; unchanged</td></tr>
 <tr><td>Invalid 3</td><td>Bad status pointer, then a retry</td><td>-1, then PID and status 9</td><td>-1, then PID and 9</td></tr>
+<tr><td>Invalid 4</td><td>Read-only status pointer, then a retry</td><td>-1 after the child exits (at least 9 ticks); then PID and status 6</td><td>-1 after 11 ticks; then PID and 6</td></tr>
 <tr><td>Failure 1</td><td>Parent killed while blocked</td><td>Parent exits with -1 without waiting for its child</td><td>As expected</td></tr>
 </table>
 
 <p><b>Interpretation.</b> Normal 3 and Boundary 2 show that the call is selective. Boundary 4 creates four times more children than there are slots, so it would fail if slots were not freed. Invalid 1 keeps a real child alive throughout, so -1 is returned because of the PID and not because the caller has no children.</p>
-<p><b>Existing behaviour.</b> xv6's own <code>usertests</code> all passed on the modified kernel (the quick set, then the six slow tests run one at a time). <b>Can the tests fail?</b> We broke a copy of <code>waitpid</code> so that it ignored the PID. Normal 3 then failed, with PID 6 expected and 7 returned.</p>
+<p><b>Existing behaviour.</b> xv6's own <code>usertests</code> all passed on the modified kernel (the quick set, and the six slow tests each in its own run).</p>
+<p><b>Can the tests fail?</b> We broke copies of <code>kwaitpid()</code> in five ways and ran <code>waitpidtest</code> on each.</p>
+<table><caption>Table 3. Deliberately broken versions</caption>
+<tr><th>Change</th><th>Result</th></tr>
+<tr><td>Ignore the PID</td><td>Normal 3 failed: PID 6 expected, 7 returned</td></tr>
+<tr><td>Do not check the parent</td><td>Hung in Invalid 1: a child and its parent waited for each other</td></tr>
+<tr><td>Free the zombie even if the status copy fails</td><td>Invalid 3 failed: the retry returned -1</td></tr>
+<tr><td>Ignore <code>kill()</code></td><td>Failure 1 failed: the parent waited for its child</td></tr>
+<tr><td>Call <code>sleep_prepare()</code> after releasing <code>wait_lock</code></td><td>Hung in Boundary 4 once in 19 runs; passed the other 18</td></tr>
+</table>
+<p>The last row shows a limit of testing. The hang is what a missed wakeup would look like, and the correct version did not hang in 12 runs under the same load, but we did not trace the cause. A rare timing error can pass the tests, so the locking must also be justified by reasoning, as in section 3.</p>
 
 <h3>Observing the zombie state</h3>
 <p>Ctrl-P prints the process table in xv6. Child 4 had exited and child 5 was sleeping. Only child 4 disappears after <code>waitpid(4)</code>:</p>
@@ -83,38 +100,41 @@ figure { margin: 6pt 0 8pt; } img { width: 100%; }
 
 <h2>5. Analysis</h2>
 <h3>5.1 Exit order and reap order</h3>
-<p>Three children exit at about tick 30 (A), 10 (B) and 20 (C). We collected them with <code>wait()</code>, and then with <code>waitpid()</code> in the order A, B, C. We ran each three times on one CPU, and every run gave the same ticks.</p>
+<p>Three children exit at about tick 30 (A), 10 (B) and 20 (C). We collected them with <code>wait()</code>, and then with <code>waitpid()</code> in the order A, B, C. On one CPU we started the program four times, and it repeats the experiment three times each time. All 12 repetitions gave the same ticks.</p>
 <figure><img src="../docs/order.png" alt="Timeline of three children under wait and waitpid">
 <figcaption>Figure 1. Life of each child. With <code>waitpid</code>, B is a zombie for 20 ticks and C for 10.</figcaption></figure>
-<p><code>wait()</code> follows the exit order, so nobody stays a zombie for a measurable time. <code>waitpid()</code> follows the parent's order, and children that finish early must wait as zombies. Choosing the order therefore has a cost: each zombie holds one of 64 process slots, and its memory, until it is reaped. A parent that waits for a long-running child first can hold many slots, and new <code>fork()</code> calls fail once the table is full.</p>
+<p>With <code>wait()</code> the parent takes each child as it exits, so no zombie lasts for a measurable time. With <code>waitpid()</code> the parent is blocked on A until tick 30. B and C each stay a zombie from their own exit until then, so B, which exits first, stays longest.</p>
+<p>Choosing the order therefore has a cost. Each zombie holds one of 64 process slots, and its memory, until it is reaped. A parent that waits first for its slowest child can hold many slots, and <code>fork()</code> fails once the table is full.</p>
 
 <h3>5.2 Blocking and busy waiting</h3>
-<p>We timed a child doing a fixed amount of work (about 20 ticks) on one CPU. In one case the parent slept in <code>waitpid()</code>. In the other it polled <code>uptime()</code> in a loop, imitating busy waiting.</p>
-<table><caption>Table 3. Ticks until the child finished its work</caption>
+<p>A child did a fixed amount of work (about 20 ticks) on one CPU. In one case its parent slept in <code>waitpid()</code>. In the other the parent called <code>uptime()</code> in a loop, imitating busy waiting.</p>
+<table><caption>Table 4. Ticks until the child finished its work</caption>
 <tr><th>Parent</th><th>Run 1</th><th>Run 2</th><th>Run 3</th><th>Run 4</th><th>Run 5</th><th>Mean</th></tr>
 <tr><td>Blocks in <code>waitpid()</code></td><td>20</td><td>20</td><td>20</td><td>20</td><td>22</td><td>20.4</td></tr>
 <tr><td>Spins</td><td>41</td><td>41</td><td>41</td><td>41</td><td>41</td><td>41.0</td></tr>
 </table>
-<p>With a spinning parent the child took 2.0 times as long. xv6 schedules runnable processes in turn, so a spinning parent takes about half the CPU while achieving nothing. A sleeping parent is not runnable, so the child gets the whole CPU. With a free second CPU the child would not be slowed in this way, but the spinning would still waste that CPU.</p>
+<p>With a spinning parent the child took 2.0 times as long. xv6 gives runnable processes turns, so the spinning parent takes about half the CPU and achieves nothing with it. A sleeping parent is not runnable, so the child gets the whole CPU. A second set of five runs gave means of 19.4 and 41.0 ticks, a ratio of 2.1.</p>
+<p>We measured only one CPU. With a free second CPU we would expect the child not to be slowed in this way, but the spinning would still waste that CPU.</p>
 
 <h2>6. Limitations</h2>
 <ul>
-<li>POSIX options are not supported: no <code>WNOHANG</code> (check without blocking) and no <code>pid = -1</code> (any child).</li>
-<li>Every exiting child wakes the parent, and each wakeup may scan all 64 slots. This is acceptable for xv6 but would not suit a very large table.</li>
-<li>All errors return -1, because xv6 has no <code>errno</code>.</li>
-<li>If <code>kill()</code> arrives after the parent checks whether it was killed but before it is asleep, it stays asleep until its next wakeup. The original <code>wait()</code> has the same gap.</li>
+<li>The POSIX options are missing: no <code>WNOHANG</code> (check without blocking) and no <code>pid = -1</code> (any child).</li>
+<li>Every exiting child wakes the parent, even the wrong one, and each wakeup may scan all 64 slots. This is acceptable for xv6 but would not suit a very large table.</li>
+<li>Every error returns -1, so a program cannot tell a wrong PID from a bad pointer. xv6 has no <code>errno</code>.</li>
+<li>A bad status pointer is noticed only after the child exits, so the caller may block first and then get -1.</li>
+<li>If <code>kill()</code> arrives after the parent checks whether it was killed but before it is asleep, the parent sleeps until its next wakeup. The original <code>wait()</code> has the same gap.</li>
 <li>Times are accurate to about one tick (0.1 s), and QEMU is an emulator, so only comparisons are meaningful.</li>
 </ul>
 
 <h2>7. Contributions</h2>
-<table><caption>Table 4. Work done by each member</caption>
+<table><caption>Table 5. Work done by each member</caption>
 <tr><th>Member</th><th>Implementation</th><th>Testing</th><th>Analysis</th><th>Documentation</th></tr>
-<tr><td>Maryam Riaz (521875)</td><td>Chose the scope and interface; confirmed the xv6 revision with the instructor; directed the AI-assisted implementation</td><td class="todo">to be filled in</td><td>Raised the question of an ideal waiting time, which led to the blocking comparison (5.2)</td><td>Set the requirements for the project guide, report and presentation</td></tr>
-<tr><td>Zaina Zia (501113)</td><td class="todo">to be filled in</td><td class="todo">to be filled in</td><td class="todo">to be filled in</td><td class="todo">to be filled in</td></tr>
+<tr><td>Maryam Riaz (521875)</td><td>Chose the scope and interface; confirmed the xv6 revision with the instructor; directed the AI-assisted implementation</td><td>Directed the two added tests, the repeat runs and the checks on broken versions</td><td>Raised the question of an ideal waiting time, which led to the blocking comparison (5.2)</td><td>Set the requirements for the project guide, report and presentation</td></tr>
+<tr><td>Zaina Zia (501113)</td><td>Reviewed the code</td><td>Ran the tests</td><td>Helped weigh the design decisions and finalise the solution used for the module</td><td>Checked the report and slides</td></tr>
 </table>
 
 <h2>8. AI-use declaration</h2>
-<p>We used Claude Code (Anthropic) in this project. Working from our instructions and decisions, it wrote the <code>waitpid</code> code, the test and measurement programs, the scripts and the project guide, and drafted this report and our presentation. It also ran the tests and measurements reported here. The saved output is in <code>results/</code> in the source package.</p>
+<p>We used Claude Code (Anthropic) in this project. Working from our instructions and decisions, it wrote the <code>waitpid</code> code, the test and measurement programs, the scripts, the project guide and our viva notes, and drafted this report and our presentation. It rewrote sections 1 to 6 of the report, added the tests Boundary 5 and Invalid 4, and made the broken versions in Table 3. It also ran the tests and measurements reported here. The saved output is in <code>results/</code> in the source package.</p>
 
 <h2>9. References</h2>
 <ol style="list-style:none;padding:0">

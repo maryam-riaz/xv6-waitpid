@@ -1,0 +1,24 @@
+
+xv6 kernel is booting
+
+init: starting sh
+$ waitbench order
+ORDER run=1 call=wait reap=1 child=B exit_tick=10 reap_tick=10 zombie_ticks=0
+ORDER run=1 call=wait reap=2 child=C exit_tick=20 reap_tick=20 zombie_ticks=0
+ORDER run=1 call=wait reap=3 child=A exit_tick=30 reap_tick=30 zombie_ticks=0
+ORDER run=1 call=waitpid reap=1 child=A exit_tick=30 reap_tick=30 zombie_ticks=0
+ORDER run=1 call=waitpid reap=2 child=B exit_tick=10 reap_tick=30 zombie_ticks=20
+ORDER run=1 call=waitpid reap=3 child=C exit_tick=20 reap_tick=30 zombie_ticks=10
+ORDER run=2 call=wait reap=1 child=B exit_tick=10 reap_tick=10 zombie_ticks=0
+ORDER run=2 call=wait reap=2 child=C exit_tick=20 reap_tick=20 zombie_ticks=0
+ORDER run=2 call=wait reap=3 child=A exit_tick=30 reap_tick=30 zombie_ticks=0
+ORDER run=2 call=waitpid reap=1 child=A exit_tick=30 reap_tick=30 zombie_ticks=0
+ORDER run=2 call=waitpid reap=2 child=B exit_tick=10 reap_tick=30 zombie_ticks=20
+ORDER run=2 call=waitpid reap=3 child=C exit_tick=20 reap_tick=30 zombie_ticks=10
+ORDER run=3 call=wait reap=1 child=B exit_tick=10 reap_tick=10 zombie_ticks=0
+ORDER run=3 call=wait reap=2 child=C exit_tick=20 reap_tick=20 zombie_ticks=0
+ORDER run=3 call=wait reap=3 child=A exit_tick=30 reap_tick=30 zombie_ticks=0
+ORDER run=3 call=waitpid reap=1 child=A exit_tick=30 reap_tick=30 zombie_ticks=0
+ORDER run=3 call=waitpid reap=2 child=B exit_tick=10 reap_tick=30 zombie_ticks=20
+ORDER run=3 call=waitpid reap=3 child=C exit_tick=20 reap_tick=30 zombie_ticks=10
+WAITBENCH DONE

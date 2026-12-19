@@ -1,8 +1,8 @@
 
 xv6 kernel is booting
 
-hart 2 starting
 hart 1 starting
+hart 2 starting
 init: starting sh
 $ waitpidtest
 normal 1: child still running, so the parent blocks
@@ -34,6 +34,14 @@ boundary 3: reap 20 children in reverse order
   PASS: wrong results (expected 0, actual 0)
 boundary 4: 256 children in turn, with 64 process slots
   PASS: wrong results (expected 0, actual 0)
+boundary 5: 5 other children exit during one wait
+  PASS: returns the slow child (expected 288, actual 288)
+  PASS: slow child's status (expected 50, actual 50)
+  PASS: ticks spent waiting (expected at least 19, actual 20)
+  PASS: waitpid() takes the middle zombie (expected 291, actual 291)
+  PASS: its status (expected 2, actual 2)
+  PASS: wrong results from wait() for the rest (expected 0, actual 0)
+  PASS: wait() with no children left (expected -1, actual -1)
 invalid 1: pids that are not children
   PASS: child waits for its parent (expected -1, actual -1)
   PASS: pid 0 (expected -1, actual -1)
@@ -43,20 +51,28 @@ invalid 1: pids that are not children
   PASS: own pid (expected -1, actual -1)
   PASS: init (pid 1) (expected -1, actual -1)
   PASS: running grandchild (expected -1, actual -1)
-  PASS: real child still reapable (expected 288, actual 288)
+  PASS: real child still reapable (expected 294, actual 294)
   PASS: real child's status (expected 0, actual 0)
 invalid 2: child that was already reaped
-  PASS: first waitpid (expected 290, actual 290)
+  PASS: first waitpid (expected 296, actual 296)
   PASS: second waitpid (expected -1, actual -1)
   PASS: status left unchanged (expected -99, actual -99)
-  PASS: reaped by wait() (expected 291, actual 291)
+  PASS: reaped by wait() (expected 297, actual 297)
   PASS: then waitpid (expected -1, actual -1)
 invalid 3: bad status pointer, then a retry
   PASS: bad pointer (expected -1, actual -1)
-  PASS: retry returns the pid (expected 292, actual 292)
+  PASS: retry returns the pid (expected 298, actual 298)
   PASS: retry gets the status (expected 9, actual 9)
+invalid 4: read-only status pointer
+  PASS: bad pid and bad pointer (expected -1, actual -1)
+  PASS: bad pid is rejected without waiting (expected 1, actual 1)
+  PASS: read-only pointer (expected -1, actual -1)
+  PASS: noticed only after the child exits, ticks (expected at least 9, actual 10)
+  PASS: program code unchanged (expected 1, actual 1)
+  PASS: retry returns the pid (expected 299, actual 299)
+  PASS: retry gets the status (expected 6, actual 6)
 failure 1: caller is killed while blocked in waitpid
-  PASS: killed waiter is reaped (expected 293, actual 293)
+  PASS: killed waiter is reaped (expected 300, actual 300)
   PASS: killed waiter's status (expected -1, actual -1)
   PASS: did not wait for its child (expected 1, actual 1)
-WAITPIDTEST PASSED: 42 checks
+WAITPIDTEST PASSED: 56 checks

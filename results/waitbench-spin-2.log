@@ -1,0 +1,17 @@
+
+xv6 kernel is booting
+
+init: starting sh
+$ waitbench spin
+SPIN work units=65000 (about 20 ticks alone)
+SPIN run=1 parent=blocks child_ticks=19 polls=0
+SPIN run=1 parent=spins child_ticks=41 polls=184977
+SPIN run=2 parent=blocks child_ticks=19 polls=0
+SPIN run=2 parent=spins child_ticks=41 polls=178572
+SPIN run=3 parent=blocks child_ticks=20 polls=0
+SPIN run=3 parent=spins child_ticks=41 polls=187247
+SPIN run=4 parent=blocks child_ticks=19 polls=0
+SPIN run=4 parent=spins child_ticks=41 polls=188650
+SPIN run=5 parent=blocks child_ticks=20 polls=0
+SPIN run=5 parent=spins child_ticks=41 polls=183931
+WAITBENCH DONE
