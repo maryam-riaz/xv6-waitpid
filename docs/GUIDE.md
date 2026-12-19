@@ -167,6 +167,7 @@ The spinning parent takes every second time slice, so the child needs twice as l
 
 - [x] System call, tests, measurements
 - [x] Guide and README
+- [x] Presentation slides and speaking script (in `submission/`, outside this repository)
 - [ ] Contribution table in the report: fill in who really did what
 - [ ] Private GitHub repository
 - [ ] LMS submission after the demo on 28 December 2026
