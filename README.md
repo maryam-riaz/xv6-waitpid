@@ -59,10 +59,10 @@ python3 tools/run-xv6.py --cpus 1 --until 'WAITBENCH DONE' waitbench spin
 | `kernel/proc.c` | `kwaitpid()`, the main code |
 | `kernel/sysproc.c` | `sys_waitpid()`, which reads the arguments |
 | `user/waitpidtest.c`, `user/waitbench.c` | Tests and measurements |
-| `docs/GUIDE.md` | Design, decisions, results and viva questions |
+| `docs/GUIDE.md` | Design, decisions, tests and results |
 | `results/` | Saved output from our runs |
 | `tools/` | Test runner, figure script and guide checker |
-| `submission/` | Report, slides and script (in the GitHub repository only) |
+| `submission/` | Report and slides (in the GitHub repository only) |
 
 `README` (no extension) is the original xv6 README. The build copies it into the
 xv6 disk image, so it must stay. xv6 is distributed under the terms in `LICENSE`.

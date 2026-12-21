@@ -22,6 +22,3 @@ test-xv6.out
 
 # Built from this repository, see README.md
 /submission/*.zip
-
-# Private working notes
-/submission/CONTRIBUTION_PLAN.md

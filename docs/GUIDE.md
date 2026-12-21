@@ -1,6 +1,6 @@
 # Project guide: `waitpid` in xv6
 
-Read this to understand the project and prepare for the viva. It is updated with every change.
+This guide explains how the project works, why it was designed this way, and what we measured.
 After editing code or results, run `python tools/check-docs.py`.
 
 ## 1. The project in one minute
@@ -120,9 +120,9 @@ Two more checks:
 | Ignore `kill()` | failure 1 failed: the parent waited for its child | `results/mutant-ignore-kill.log` |
 | Call `sleep_prepare()` after releasing `wait_lock` | boundary 4 hung once in 19 runs, the other 18 passed | `results/mutant-late-register.log` |
 
-The last one matters for the viva. The hang looks like a missed wakeup, and the correct code did not hang in 12 runs under the same load. We did not trace the cause, so do not call it proven. The lesson: tests can miss a rare timing error, so we also need the argument in section 4.
+The last one needs care. The hang looks like a missed wakeup, and the correct code did not hang in 12 runs under the same load. We did not trace the cause, so this is not proven. The lesson: tests can miss a rare timing error, so we also need the argument in section 4.
 
-**Zombie demo** (full steps in `docs/DEMO.md`): run `waitpidtest zombie` and press Ctrl-P when told. First the child is listed as `zombie`. After `waitpid` it is gone.
+**Zombie demo:** run `waitpidtest zombie` and press Ctrl-P when told. First the child is listed as `zombie`. After `waitpid` it is gone.
 
 ## 8. Measurements
 
@@ -157,44 +157,9 @@ These five runs are saved in `results/waitbench-spin.log`. A second set, in `res
 - A bad `status` pointer is noticed only when the child has exited, so the parent may wait first and then get -1.
 - Times are only accurate to about one tick.
 
-## 10. Viva questions
+## 10. Textbook references
 
-**Why is `wait()` not enough?** It returns whichever child ends first. If you need child A, you might collect B and have to remember it yourself.
+Silberschatz, Galvin and Gagne, *Operating System Concepts*, 10th edition:
 
-**Why do zombies exist?** The exit status must be kept until the parent asks for it. It is in the process table slot (`xstate`).
-
-**What does a zombie still use?** Its slot, its kernel stack, and its memory until `freeproc()` runs. Its files were already closed in `kexit()`.
-
-**Why can't a child free itself?** It is still running on its own kernel stack. Someone else must free it after it has stopped.
-
-**What are the locks for?** `wait_lock` protects parent links and prevents a missed wakeup. Each process's own lock protects its state and PID. We always take `wait_lock` first, then the process lock. A fixed order avoids deadlock.
-
-**Why can't you wait for a grandchild?** Only the direct parent may reap a process. The check is `pp->parent != p`.
-
-**Can a PID be reused by mistake?** Not in practice. xv6 only counts upwards, so a reaped PID does not come back.
-
-**What if the parent exits without waiting?** `reparent()` gives the children to `init`, which calls `wait()` in a loop.
-
-**How does the parent know its child exited?** `kexit()` calls `wakeup()` on the parent. The parent sleeps on its own address as the channel.
-
-**Why did the child take twice as long with a spinning parent?** With one CPU, round-robin scheduling shares time between two runnable processes. A sleeping process is not runnable, so the child gets everything.
-
-**Textbook pages** (Silberschatz, Galvin and Gagne, 10th edition): process termination, zombies and orphans, pp. 121-122; sleep and wakeup instead of busy waiting, pp. 274-275.
-
-## 11. Report files
-
-- Edit `submission/report.html`, never the PDF. A change made only in the PDF is lost at the next rebuild.
-- To rebuild, open `report.html` in Chrome and print to PDF: A4, headers and footers off.
-- The working PDF is `submission/report_Group-C6_Module16.pdf`. The copy we submit is `submission/CS333_Gp-C6_M16.pdf`. Copy it again after each rebuild.
-
-## 12. Status
-
-- [x] System call, tests, measurements
-- [x] Guide and README
-- [x] Presentation slides and speaking script (in `submission/`). 9 slides, 7 of them core.
-- [x] Worked answers for the viva (private file `submission/CONTRIBUTION_PLAN.md`)
-- [x] Contribution table in the report
-- [x] Private GitHub repository
-- [x] Two new tests (boundary 5, invalid 4), and the number of checks updated everywhere
-- [x] PDF and ZIP built
-- [ ] LMS submission after the demo on 28 December 2026
+- Process termination, zombies and orphans: section 3.3.2, pp. 121-122.
+- Sleep and wakeup instead of busy waiting: section 6.6.2, pp. 274-275.

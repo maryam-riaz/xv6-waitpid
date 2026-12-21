@@ -118,6 +118,7 @@ order(void)
     }
   }
   close(fds[1]);
+  // The first call blocks until A exits; by then B and C are zombies.
   for (i = 0; i < 3; i++) {
     st = -99;
     check("returns the requested pid", pid[i], waitpid(pid[i], &st));
